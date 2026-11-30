@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+Disallow: /revisor
+Sitemap: https://ericksmatias.github.io/ipaporanganoticias/sitemap.xml
