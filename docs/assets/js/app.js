@@ -430,6 +430,7 @@
   function menuItems() {
     var items = [["Início", "./"]];
     cfg.categories.forEach(function (c) { items.push([c.name, catHref(c.slug)]); });
+    items.push(["Arquivo", "arquivo"]);
     items.push(["Sobre", "pagina?p=sobre-o-autor"]);
     return items;
   }
@@ -478,9 +479,9 @@
         '<div><img class="fl" src="assets/img/logo-light.png" alt="Ipaporanga Notícias"><p class="tagline">' + esc(cfg.tagline) + ". Polícia, política e comunidade, com informação de quem está na rua.</p>" +
         (cfg.whatsapp ? '<a class="btn btn-red" target="_blank" rel="noopener" href="' + esc(cfg.whatsapp) + '">' + ICONS.whatsapp + "Fale com a redação</a>" : "") + "</div>" +
         '<div><h4>Editorias</h4><ul>' + cfg.categories.map(function (c) { return '<li><a href="' + esc(catHref(c.slug)) + '">' + esc(c.name) + "</a></li>"; }).join("") +
-        "</ul></div>" +
+        '<li><a href="arquivo">Arquivo por data</a></li>' + "</ul></div>" +
         "<div><h4>Siga</h4>" + socialList() + '<h4 style="margin-top:1.6rem">Institucional</h4><ul><li><a href="pagina?p=sobre-o-autor">Sobre</a></li><li><a href="pagina?p=privacidade-sua-privacidade-e">Política de privacidade</a></li><li><a href="pagina?p=termos-de-uso">Termos de uso</a></li></ul></div>' +
-        '</div><div class="foot-bottom"><span>© ' + new Date().getFullYear() + " " + esc(cfg.siteName) + ". Todos os direitos reservados.</span>" +
+        '</div><div class="foot-bottom"><span class="fb-left"><img class="fb-logo" src="assets/img/logo-light.png" alt="Ipaporanga Notícias" width="76" height="30"><span>© ' + new Date().getFullYear() + " " + esc(cfg.siteName) + ". Todos os direitos reservados.</span></span>" +
         '<span class="dev">Desenvolvido por <b>Erick Matias</b></span></div></div></footer><div class="toast" id="ipaStatus" role="status"></div>';
     }
   }
@@ -636,7 +637,7 @@
     h += adWrap("home_bottom", "rect") +
       '<section class="sec"><div class="wrap"><div class="cta rv"><span class="hat" style="color:var(--red-2)">Redação aberta</span><h2>Viu algo? <em>Manda pra gente.</em></h2><p>Fotos, vídeos e informações chegam direto à redação do ' + esc(cfg.siteName) + ".</p>" +
       (cfg.whatsapp ? '<a class="btn btn-red" target="_blank" rel="noopener" href="' + esc(cfg.whatsapp) + '">' + ICONS.whatsapp + "Falar no WhatsApp</a>" : "") + "</div></div></section>" +
-      '<section class="sec" style="padding-top:0"><div class="wrap">' + secHead("Arquivo", "Mais <em>matérias</em>") +
+      '<section class="sec" style="padding-top:0"><div class="wrap">' + secHead("Arquivo", "Mais <em>matérias</em>", "arquivo", "Arquivo por data") +
       '<div class="grid" id="ipaList"></div><div class="sentinel" id="ipaSent" aria-hidden="true"><span></span></div><div class="more-wrap"><button type="button" class="btn btn-line" id="ipaMore" hidden>Carregar mais matérias</button></div></div></section>';
     body.innerHTML = h;
     feed({ box: $("#ipaList"), sent: $("#ipaSent"), btn: $("#ipaMore"), skip: 12, ad: "feed" });
@@ -646,43 +647,98 @@
   /* ------------------------------------------------------------------ listas: editoria, assunto, busca, arquivo */
   function bootList() {
     var app = $("#app"), slug = param("c"), q = (param("q") || "").trim(), label = param("l");
+    if (q) return bootSearch(q);
+    var mon = /^\d{4}-\d{2}$/.test(param("m") || "") ? param("m") : "";
     var c = slug && catBySlug(slug), title, eyebrow, sub = "";
-    if (q) { title = "Busca: " + q; eyebrow = "Pesquisa"; sub = "Pesquisando em todas as matérias…"; }
+    if (mon) { title = monthName(mon); eyebrow = "Arquivo"; }
     else if (label) { title = label; eyebrow = "Assunto"; }
     else if (c) { title = c.name; eyebrow = "Editoria"; }
     else { title = "Todas as matérias"; eyebrow = "Arquivo"; }
-    var chips = cfg.categories.map(function (k) { return '<a class="chip' + (c && c.slug === k.slug ? " on" : "") + '" href="' + esc(catHref(k.slug)) + '">' + esc(k.name) + "</a>"; }).join("");
+    var chips = cfg.categories.map(function (k) { return '<a class="chip' + (c && c.slug === k.slug ? " on" : "") + '" href="' + esc(catHref(k.slug)) + '">' + esc(k.name) + "</a>"; }).join("") + '<a class="chip" href="arquivo">Arquivo por data</a>';
     var sk = ""; for (var i = 0; i < 6; i++) sk += '<div class="card skel-card"><div class="im skel"></div><div class="bd"><span class="skel" style="height:1.3rem"></span><span class="skel" style="height:1.3rem;width:70%"></span></div></div>';
     app.innerHTML = pageTop(eyebrow, title, sub, chips) + adWrap("list_top", "leader") +
       '<div class="list-main"><div class="wrap"><div class="grid" id="ipaList">' + sk + '</div><div class="sentinel" id="ipaSent" aria-hidden="true"><span></span></div><div class="more-wrap"><button type="button" class="btn btn-line" id="ipaMore" hidden>Carregar mais</button></div></div></div>';
     setTitle(title); onScroll();
-    var filter = null;
-    if (q) {
-      var words = q.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").split(/\s+/).filter(Boolean);
-      filter = function (p) {
-        var hay = (p.title + " " + (p.excerpt || "") + " " + (p.labels || []).join(" ")).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-        return words.every(function (w) { return hay.indexOf(w) > -1; });
-      };
-    } else if (label) {
-      var lk = fold(label);
-      filter = function (p) { return (p.labels || []).some(function (l) { return fold(l) === lk; }); };
-    } else if (c) {
-      filter = function (p) { return catOf(p).slug === c.slug; };
-    }
-    freshStart().then(function () { return q ? loadAll() : null; }).then(function () {
+    var lk = label ? fold(label) : "";
+    var filter = (mon || label || c) ? function (p) {
+      if (mon && String(p.published).slice(0, 7) !== mon) return false;
+      if (c && catOf(p).slug !== c.slug) return false;
+      if (lk && !(p.labels || []).some(function (l) { return fold(l) === lk; })) return false;
+      return true;
+    } : null;
+    freshStart().then(function () {
+      if (mon) { archive.months = [[mon, 0]]; archive.next = 0; archive.all = false; }   // só carrega o mês escolhido
+    }).then(function () {
       var box = $("#ipaList"), subEl = $(".page-top p");
       box.innerHTML = "";
       if (!q && !label && !c && archive.total && subEl === null) { /* sem subtítulo */ }
       feed({
         box: box, sent: $("#ipaSent"), btn: $("#ipaMore"), filter: filter,
         onChunk: function (n, done) {
-          if (q) { var el = $(".page-top p"); if (el) el.textContent = (done ? n : n) + (n === 1 ? " resultado" : " resultados") + " em todas as matérias"; }
           if (done && !n) {
             $(".list-main").innerHTML = emptyBox("Nada encontrado", "Tente outra palavra ou veja as últimas notícias.", '<a class="btn btn-red" href="./">Voltar ao início</a>');
           }
         }
       });
     });
+  }
+
+  /* ------------------------------------------------------------------ busca instantânea e arquivo por data */
+  var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+  var MES3 = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  function monthName(ym) { var a = ym.split("-"); return MESES[+a[1] - 1].replace(/^./, function (x) { return x.toUpperCase(); }) + " de " + a[0]; }
+  function fmtDay(d) { var a = String(d).split("-"); return (+a[2]) + " " + MES3[+a[1] - 1] + " " + a[0]; }
+  var searchP = null;
+  function loadSearch() { return searchP || (searchP = fetchJSON("data/search.json").then(function (d) { return d.p || []; })); }
+
+  function bootSearch(q) {
+    var app = $("#app");
+    var chips = cfg.categories.map(function (k) { return '<a class="chip" href="' + esc(catHref(k.slug)) + '">' + esc(k.name) + "</a>"; }).join("") + '<a class="chip" href="arquivo">Arquivo por data</a>';
+    app.innerHTML = pageTop("Pesquisa", "Busca: " + q, "Pesquisando…", chips) +
+      '<div class="list-main"><div class="wrap"><div class="srows" id="ipaRows"></div><div class="more-wrap"><button type="button" class="btn btn-line" id="ipaMore" hidden>Mostrar mais resultados</button></div></div></div>';
+    setTitle("Busca: " + q); onScroll();
+    Promise.all([loadSearch().catch(function () { return []; }), freshStart()]).then(function (r) {
+      var rows = r[0].map(function (e) { return { id: e[0], title: e[1], date: e[2], labels: (e[3] || "").split("|").filter(Boolean), st: 1 }; });
+      var seen = {}; rows.forEach(function (x) { seen[x.id] = 1; });
+      posts.forEach(function (p) { if (!seen[p.id]) rows.push({ id: p.id, title: p.title, date: String(p.published).slice(0, 10), labels: p.labels || [], st: staticIds[p.id] ? 1 : 0 }); });
+      var words = fold2(q).split(/\s+/).filter(Boolean);
+      var hit = rows.filter(function (x) { var hay = fold2(x.title + " " + x.labels.join(" ")); return words.every(function (w) { return hay.indexOf(w) > -1; }); });
+      hit.sort(function (a, b) { return a.date < b.date ? 1 : a.date > b.date ? -1 : 0; });
+      $(".page-top p").textContent = hit.length + (hit.length === 1 ? " resultado" : " resultados") + " em " + rows.length + " matérias";
+      var box = $("#ipaRows"), btn = $("#ipaMore"), shown = 0, size = 40;
+      if (!hit.length) { $(".list-main").innerHTML = emptyBox("Nada encontrado", "Tente outra palavra ou veja o arquivo por data.", '<a class="btn btn-red" href="arquivo">Arquivo por data</a>'); return; }
+      function more() {
+        var chunk = hit.slice(shown, shown + size);
+        box.insertAdjacentHTML("beforeend", chunk.map(function (x) {
+          var href = x.st ? "p/" + x.id.replace(/\//g, "-") : "post?p=" + encodeURIComponent(x.id);
+          return '<a class="srow" href="' + esc(href) + '"><span class="sd">' + esc(fmtDay(x.date)) + '</span><span class="st">' + esc(TXT.noDash(x.title)) + '</span><span class="sc">' + esc(catOf({ labels: x.labels }).name) + "</span></a>";
+        }).join(""));
+        shown += chunk.length; btn.hidden = shown >= hit.length;
+      }
+      btn.addEventListener("click", more); more();
+    });
+  }
+  function fold2(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+
+  function renderArchive() {
+    var app = $("#app");
+    app.innerHTML = pageTop("Arquivo", "Arquivo de matérias", "Carregando…") + '<div class="list-main"><div class="wrap" id="arcBody"></div></div>';
+    setTitle("Arquivo"); onScroll();
+    loadManifest().then(function (m) {
+      var months = m.months || [], years = {}, order = [];
+      months.forEach(function (x) { var y = x[0].slice(0, 4); if (!years[y]) { years[y] = []; order.push(y); } years[y].push(x); });
+      var first = months.length ? months[months.length - 1][0] : "";
+      $(".page-top p").textContent = (m.total || 0).toLocaleString("pt-BR") + " matérias" + (first ? ", desde " + MESES[+first.slice(5) - 1] + " de " + first.slice(0, 4) : "") + ". Escolha o ano e o mês.";
+      var h = '<form class="arch-search" action="categoria" method="GET" role="search"><input type="search" name="q" placeholder="Buscar em todas as matérias…" aria-label="Buscar"><button class="btn btn-red" type="submit">Buscar</button></form>';
+      order.forEach(function (y) {
+        var tot = years[y].reduce(function (a, x) { return a + x[1]; }, 0);
+        h += '<section class="yr rv"><h2>' + y + " <small>" + tot + ' matérias</small></h2><div class="mgrid">' +
+          years[y].slice().reverse().map(function (x) {
+            return '<a class="mbtn" href="categoria?m=' + x[0] + '"><b>' + MES3[+x[0].slice(5) - 1] + "</b><small>" + x[1] + "</small></a>";
+          }).join("") + "</div></section>";
+      });
+      $("#arcBody").innerHTML = h; reveal();
+    }).catch(function () { $("#arcBody").innerHTML = emptyBox("Arquivo indisponível", "Não consegui carregar agora. Tente novamente em instantes.", '<a class="btn btn-red" href="./">Voltar ao início</a>'); });
   }
 
   function shareLinks(p) {
@@ -827,6 +883,7 @@
   function boot() {
     if (PAGE === "post") return bootPost();
     if (PAGE === "page") return renderStaticPage();
+    if (PAGE === "archive") return renderArchive();
     if (PAGE === "revisor") {
       $("#app").innerHTML = pageTop("Ferramenta da redação", "Revisor de texto", "Cole o texto, revise a ortografia e copie o resultado para o Blogger.") + '<div class="wrap rev" id="revRoot"></div>';
       setTitle("Revisor de texto");
