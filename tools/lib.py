@@ -180,6 +180,7 @@ def write_archive(posts, pages, cfg, complete=False):
       data/idx/AAAA-MM.json    resumos por mês (listas, busca, editorias)
       data/latest.json         120 resumos mais novos (página inicial)
       data/manifest.json       meses disponíveis e total
+      data/search.json         índice enxuto para a busca (todas as matérias, um arquivo)
       p/<id>.html              página de cada matéria, com o texto embutido (prévia no WhatsApp/Google)
       sitemap.xml / robots.txt
     Só reescreve o que mudou, então o commit do robô fica pequeno."""
@@ -208,6 +209,9 @@ def write_archive(posts, pages, cfg, complete=False):
     old = load_manifest()
     if {k: v for k, v in old.items() if k != "generated"} != {k: v for k, v in mf.items() if k != "generated"}:
         write_if_changed(os.path.join(data, "manifest.json"), dump(mf))
+    # índice de busca enxuto (id, título, data, assuntos): um único arquivo pequeno, a busca fica instantânea
+    sj = {"p": [[p["id"], p["title"], p["published"][:10], "|".join(p.get("labels", []))] for p in posts]}
+    write_if_changed(os.path.join(data, "search.json"), dump(sj))
     write_if_changed(os.path.join(data, "pages.json"), dump(pages))
     legacy = os.path.join(data, "posts.json")
     if os.path.exists(legacy):
@@ -242,7 +246,7 @@ def write_archive(posts, pages, cfg, complete=False):
         ih2 = re.sub(r"<!--OG-->.*?<!--/OG-->", lambda m: og, ih, count=1, flags=re.S)
         if ih2 != ih:
             write_if_changed(idx, ih2)
-        sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', f"<url><loc>{e(base)}/</loc></url>"]
+        sm = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">', f"<url><loc>{e(base)}/</loc></url>", f"<url><loc>{e(base)}/arquivo</loc></url>"]
         sm += [f'<url><loc>{e(base)}/categoria?c={c["slug"]}</loc></url>' for c in cfg["categories"]]
         for p in posts:
             sm.append(f'<url><loc>{e(base)}/p/{e(shell_slug(p["id"]))}</loc><lastmod>{e(p.get("updated", p["published"])[:10])}</lastmod></url>')
